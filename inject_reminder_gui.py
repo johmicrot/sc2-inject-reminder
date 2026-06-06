@@ -7,6 +7,8 @@ Spawn Larva comes off cooldown (default 29s, the LotV duration) so you remember
 to inject with the Queen.
 
   ON / OFF   start or stop the reminder
+  "="        global hotkey — toggles on/off from anywhere, even while SC2 has
+             focus (Linux: via evdev, needs 'input' group; Windows: Win32 hotkey)
   Sound      choose a built-in tone, a file from the sounds/ folder, or browse
              for your own (Test previews it). Drop .wav files into sounds/ and
              they show up in the dropdown automatically.
@@ -20,10 +22,12 @@ winsound on Windows. Built-in tones are generated on first run.
 import json
 import math
 import os
+import queue
 import struct
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import wave
 import tkinter as tk
@@ -190,7 +194,7 @@ class InjectReminder:
         self.sound_choice = tk.StringVar(value=choice)
 
         root.title("SC2 Inject Reminder")
-        root.minsize(290, 400)
+        root.minsize(290, 430)
         root.configure(bg="#1e1e2e")
 
         pad = {"padx": 12, "pady": 6}
@@ -257,7 +261,14 @@ class InjectReminder:
             audio_txt = "Audio: NONE FOUND (no sound)"
             audio_fg = "#f38ba8"
         tk.Label(root, text=audio_txt, font=("Sans", 8), bg="#1e1e2e",
-                 fg=audio_fg).grid(row=7, column=0, columnspan=2, pady=(0, 8))
+                 fg=audio_fg).grid(row=7, column=0, columnspan=2, pady=(0, 2))
+
+        # --- global hotkey: press "=" anywhere (even in-game) to toggle ---
+        self.hotkey_queue = queue.Queue()
+        self.hotkey_lbl = tk.Label(root, text="Hotkey “=”: starting…", font=("Sans", 8),
+                                   bg="#1e1e2e", fg="#9399b2")
+        self.hotkey_lbl.grid(row=8, column=0, columnspan=2, pady=(0, 8))
+        self.start_hotkey_listener()
 
         self.tick()
 
@@ -361,7 +372,94 @@ class InjectReminder:
     def apply_topmost(self):
         self.root.attributes("-topmost", self.topmost.get())
 
+    # ------------------------------------------------------------------ #
+    #  Global "=" hotkey: works even while SC2 has keyboard focus.        #
+    #  A background thread watches the key and drops a token on a queue;  #
+    #  tick() drains it on the main thread (Tk isn't thread-safe).        #
+    # ------------------------------------------------------------------ #
+    def start_hotkey_listener(self):
+        target = self._hotkey_loop_windows if IS_WINDOWS else self._hotkey_loop_linux
+        threading.Thread(target=target, daemon=True).start()
+
+    def _set_hotkey_status(self, text, color):
+        self.hotkey_queue.put(("status", text, color))
+
+    def _hotkey_loop_linux(self):
+        """Read the '=' key straight from the input devices via evdev. Needs read
+        access to /dev/input (i.e. membership in the 'input' group)."""
+        try:
+            import evdev
+            from evdev import ecodes
+            import selectors
+        except Exception:
+            self._set_hotkey_status("Hotkey “=”: evdev unavailable", "#f38ba8")
+            return
+        devices = []
+        for path in evdev.list_devices():
+            try:
+                d = evdev.InputDevice(path)
+            except Exception:
+                continue  # no permission for this device — skip it
+            caps = d.capabilities()
+            if ecodes.EV_KEY in caps and ecodes.KEY_EQUAL in caps[ecodes.EV_KEY]:
+                devices.append(d)
+        if not devices:
+            self._set_hotkey_status("Hotkey “=”: no access (add user to 'input' group)",
+                                    "#f38ba8")
+            log("hotkey: no readable keyboard devices (input group + re-login needed)")
+            return
+        self._set_hotkey_status("Hotkey “=”: active (toggles anywhere)", "#a6e3a1")
+        log(f"hotkey: listening on {[d.path for d in devices]}")
+        sel = selectors.DefaultSelector()
+        for d in devices:
+            sel.register(d, selectors.EVENT_READ)
+        while True:
+            for key, _ in sel.select():
+                try:
+                    for ev in key.fileobj.read():
+                        # value 1 = key down (ignore key-up=0 and auto-repeat=2)
+                        if (ev.type == ecodes.EV_KEY and ev.code == ecodes.KEY_EQUAL
+                                and ev.value == 1):
+                            self.hotkey_queue.put(("toggle",))
+                except OSError:
+                    try:
+                        sel.unregister(key.fileobj)
+                    except Exception:
+                        pass
+
+    def _hotkey_loop_windows(self):
+        """Register '=' as a Win32 global hotkey (Windows 10/11)."""
+        try:
+            import ctypes
+            from ctypes import wintypes
+            user32 = ctypes.windll.user32
+            MOD_NOREPEAT, VK_OEM_PLUS, WM_HOTKEY = 0x4000, 0xBB, 0x0312
+            if not user32.RegisterHotKey(None, 1, MOD_NOREPEAT, VK_OEM_PLUS):
+                self._set_hotkey_status("Hotkey “=”: already in use by another app",
+                                        "#f38ba8")
+                return
+            self._set_hotkey_status("Hotkey “=”: active (toggles anywhere)", "#a6e3a1")
+            msg = wintypes.MSG()
+            while user32.GetMessageW(ctypes.byref(msg), None, 0, 0) != 0:
+                if msg.message == WM_HOTKEY:
+                    self.hotkey_queue.put(("toggle",))
+        except Exception as e:
+            self._set_hotkey_status("Hotkey “=”: unavailable", "#f38ba8")
+            log(f"hotkey(win): {e}")
+
+    def _drain_hotkey_queue(self):
+        try:
+            while True:
+                item = self.hotkey_queue.get_nowait()
+                if item[0] == "toggle":
+                    self.toggle_running()
+                elif item[0] == "status":
+                    self.hotkey_lbl.config(text=item[1], fg=item[2])
+        except queue.Empty:
+            pass
+
     def tick(self):
+        self._drain_hotkey_queue()
         if self.running:
             now = time.monotonic()
             interval = self.get_interval()

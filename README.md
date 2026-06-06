@@ -35,6 +35,10 @@ Then start it from your application menu.
 
 - **ON / OFF** — start or stop the reminder. It beeps once immediately on ON so you
   know it's working.
+- **`=` hotkey** — toggles on/off from anywhere, even while SC2 has keyboard focus,
+  so you don't have to alt-tab. The status line at the bottom shows whether it's
+  active. (`=` still reaches the game too, so pick a key SC2 doesn't use — `=` is
+  unbound by default.)
 - **Sound** — pick a built-in tone or one of the bundled clips, or choose
   **Custom file…** to browse for your own. **Test** previews the current choice.
 - **Volume** — playback volume for the beep.
@@ -46,6 +50,19 @@ Then start it from your application menu.
 Your sound, volume, and interval are saved between launches. SC2 in true fullscreen
 covers the window, so use **Windowed Fullscreen** (Options → Graphics) if you want to
 see the countdown — otherwise just listen for the beep.
+
+### Enabling the `=` hotkey on Linux
+
+Reading the keyboard while the game is focused needs access to the input devices.
+On **Windows** this works out of the box. On **Linux**, add yourself to the `input`
+group once, then log out and back in:
+
+```bash
+sudo usermod -aG input "$USER"
+```
+
+Without this the app runs fine — the bottom status line just shows the hotkey as
+inactive and you toggle from the window instead.
 
 ## Adding your own sounds
 
