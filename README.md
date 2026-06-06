@@ -1,67 +1,73 @@
 # SC2 Queen Inject Reminder
 
-A small always-on-top window that beeps every time your **Spawn Larva** comes off
-cooldown (default **29 s**, the LotV duration) so you remember to inject with the Queen.
+A small window that plays a sound every time your **Spawn Larva** comes off cooldown
+(default **29 s**, the Legacy of the Void duration) so you remember to inject with the
+Queen. Click **ON**, and it beeps on a steady rhythm until you turn it **OFF**.
 
-## Run it (Linux)
+## Run it on Windows
+
+Download the latest **`SC2 Inject Reminder.exe`** from the
+[Releases page](https://github.com/johmicrot/sc2-inject-reminder/releases) and
+double-click it. Nothing to install — Python, the sounds, and the icon are all
+bundled in.
+
+> The first launch may show a SmartScreen warning because the app isn't code-signed.
+> Click **More info → Run anyway**.
+
+## Run it on Linux
+
+Requires Python 3 (with tkinter) and any one of `paplay`, `pw-play`, `ffplay`, or
+`aplay` for audio — all standard on most desktops.
 
 ```bash
-python3 ~/sc2-inject-reminder/inject_reminder_gui.py
+python3 inject_reminder_gui.py
 ```
 
-Or double-click **`SC2 Inject Reminder.desktop`** in your file manager. To get it in
-your app launcher, copy it to `~/.local/share/applications/`.
+For a clickable launcher, install the desktop entry:
 
-## Using it
-
-- **ON / OFF** — start or stop the reminder. Click ON when your game starts; it
-  beeps once immediately so you know it's working.
-- **Sound** — pick a built-in tone, one of your own files, or **Custom file…** to
-  browse. **Test** previews the current choice. Your pick is remembered next launch.
-- **Interval** — seconds between beeps. 29 = Spawn Larva duration. Lower it a couple
-  seconds (e.g. 27) if you want a head start to react.
-- **Mute** — keep the visual countdown but silence the beep.
-- **On top** — float the window over other windows.
-
-### Adding your own sounds
-
-Drop `.wav` files into the **`sounds/`** folder next to the app — they appear in
-the Sound dropdown by filename automatically. (On Linux `.flac`/`.ogg`/`.mp3` also
-work; for the Windows `.exe`, use `.wav` since Windows only plays WAV.) Your
-`inject.wav` is already there as the default.
-
-The window stays on top. SC2 in fullscreen will cover it, so run SC2 in
-**Windowed Fullscreen** (Options → Graphics) if you want to glance at the countdown;
-otherwise just listen for the beep.
-
-## No dependencies
-
-Pure standard library: tkinter for the window, the OS audio player for sound
-(`paplay`/`pw-play`/`ffplay`/`aplay` on Linux, `winsound` on Windows). The beep WAV
-is generated on first run.
-
-## Windows (.exe) for a friend
-
-The app is cross-platform (on Windows it uses `winsound`). A standalone
-double-click `.exe` is **built automatically by GitHub Actions** on a Windows
-runner — no Windows machine of your own needed.
-
-**To get the .exe:**
-
-- **Easiest — tag a release.** From this repo: `git tag v1.0 && git push --tags`.
-  The workflow builds the `.exe` and attaches it to a GitHub **Release**. Your
-  friend downloads `SC2 Inject Reminder.exe` from the repo's *Releases* page,
-  double-clicks it — no Python needed. The sounds and icon are bundled in.
-- **Any commit.** Every push also uploads the `.exe` as a build **Artifact** under
-  the repo's *Actions* tab (open the latest run → *Artifacts*).
-
-Your friend can drop extra `.wav` files into a `sounds\` folder next to the `.exe`
-to add their own sounds, or use **Custom file…** in the app.
-
-### Building it locally on Windows (optional)
-
+```bash
+cp "SC2 Inject Reminder.desktop" ~/.local/share/applications/
 ```
+
+Then start it from your application menu.
+
+## Controls
+
+- **ON / OFF** — start or stop the reminder. It beeps once immediately on ON so you
+  know it's working.
+- **Sound** — pick a built-in tone or one of the bundled clips, or choose
+  **Custom file…** to browse for your own. **Test** previews the current choice.
+- **Volume** — playback volume for the beep.
+- **Interval** — seconds between beeps. 29 = Spawn Larva duration; lower it a couple
+  seconds if you want a head start to react.
+- **Mute** — keep the visual countdown but silence the sound.
+- **On top** — float the window above other windows.
+
+Your sound, volume, and interval are saved between launches. SC2 in true fullscreen
+covers the window, so use **Windowed Fullscreen** (Options → Graphics) if you want to
+see the countdown — otherwise just listen for the beep.
+
+## Adding your own sounds
+
+Drop audio files into the **`sounds/`** folder next to the app and they show up in the
+Sound dropdown by filename. Use `.wav` for cross-platform compatibility (Windows only
+plays WAV); on Linux `.flac`, `.ogg`, and `.mp3` also work.
+
+## Building the Windows .exe
+
+Every push to `main` builds the `.exe` automatically via GitHub Actions (see
+`.github/workflows/build-windows.yml`); it's uploaded as a build **Artifact** under the
+*Actions* tab. Pushing a version tag also publishes it to **Releases**:
+
+```bash
+git tag v1.1 && git push origin v1.1
+```
+
+To build locally on a Windows machine instead:
+
+```bat
 pip install pyinstaller
 pyinstaller --onefile --windowed --name "SC2 Inject Reminder" --icon icon.ico --add-data "sounds;sounds" inject_reminder_gui.py
 ```
+
 The `.exe` lands in `dist\`.
