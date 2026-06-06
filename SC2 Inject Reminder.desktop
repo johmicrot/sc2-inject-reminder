@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=SC2 Inject Reminder
+Comment=Beeps every Spawn Larva cooldown so you remember to inject
+Exec=python3 /home/john/sc2-inject-reminder/inject_reminder_gui.py
+Icon=/home/john/sc2-inject-reminder/icon.png
+Terminal=false
+Categories=Game;Utility;
